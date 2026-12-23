@@ -6,7 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "tsc --noEmit --incremental false",
+    "previews": "tsx scripts/previews.ts",
+    "test": "tsx scripts/check-course.ts",
+    "prebuild": "npm test",
+    "test:browser": "tsx scripts/smoke.ts",
+    "build:pages": "npm test && NEXT_PUBLIC_BASE_PATH=/html-vazifalar next build && tsx scripts/pages.ts",
+    "deploy": "npm run build:pages && gh-pages -d out --nojekyll -m \"Publish KodLab\""
   },
   "dependencies": {
     "next": "^15.0.0",
@@ -18,8 +24,12 @@
     "@types/react": "^18.2.46",
     "@types/react-dom": "^18.2.18",
     "autoprefixer": "^10.5.0",
+    "gh-pages": "^6.3.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.4.38",
+    "sharp": "^0.34.5",
     "tailwindcss": "^3.4.1",
+    "tsx": "^4.23.16",
     "typescript": "^5.3.3"
   }
 }

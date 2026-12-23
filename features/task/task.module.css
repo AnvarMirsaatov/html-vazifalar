@@ -1,0 +1,171 @@
+.task {
+  padding-top: 24px;
+}
+.trail,
+.guide summary,
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.trail {
+  flex-wrap: wrap;
+  color: #543ac7;
+  font-size: 15px;
+  font-weight: 600;
+}
+.trail a:hover {
+  text-decoration: underline;
+}
+.trail span {
+  padding: 5px 13px;
+  background: #eae6ff;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.brief {
+  margin: 20px 0 24px;
+}
+.brief h1 {
+  font-size: clamp(27px, 4vw, 38px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  margin: 0 0 10px;
+}
+.task p {
+  color: #414760;
+  max-width: 76ch;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.guide {
+  border-top: 1px solid #dddfee;
+}
+.guide summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 16px 0;
+}
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+.heading {
+  font-size: 22px;
+  font-weight: bold;
+  letter-spacing: -0.6px;
+}
+.trigger,
+.figma {
+  padding: 11px 16px;
+  background: #5b43de;
+  border-radius: 12px;
+  font-weight: bold;
+  color: white;
+  font-size: 15px;
+}
+.guide:not([open]) summary:hover .trigger,
+.figma:hover {
+  background: #4732c3;
+}
+.guide[open] .trigger {
+  background: #e6e2ff;
+  color: #412bb0;
+}
+.guide[open] .chevron {
+  transform: rotate(180deg);
+}
+.panel {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  align-items: center;
+  gap: 18px 26px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #d9d4fd;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+.panel small {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #6044d1;
+}
+.panel h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+  margin: 6px 0 10px;
+}
+.example {
+  background: #151938;
+  padding: 18px;
+  border-radius: 13px;
+  min-width: 0;
+}
+.example small {
+  color: #bcb6f9;
+}
+.example pre {
+  margin: 10px 0 0;
+  background: transparent;
+  padding: 0;
+  font-size: 14px;
+}
+.panel .check {
+  grid-column: 1/-1;
+  max-width: none;
+  background: #edfaf7;
+  padding: 12px 15px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.check b {
+  color: #086857;
+  margin-right: 8px;
+}
+.figma {
+  display: inline-block;
+}
+.preview {
+  display: block;
+  background: white;
+  border: 1px solid #dce0ed;
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 760px) {
+  .task {
+    padding-top: 16px;
+  }
+  .trail {
+    font-size: 14px;
+  }
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 14px;
+  }
+  .example {
+    padding: 14px;
+  }
+  .example pre {
+    font-size: 13px;
+  }
+  .trigger {
+    padding: 10px 13px;
+    gap: 7px;
+  }
+  .panel .check b {
+    display: block;
+  }
+  .brief {
+    margin: 16px 0;
+  }
+}
