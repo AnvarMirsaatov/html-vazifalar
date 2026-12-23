@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 340" fill="none">
+<defs>
+<linearGradient id="a" x2=".9" y2=".7"><stop stop-color="#b9ffed"/><stop offset="1" stop-color="#36e5c0"/></linearGradient>
+<linearGradient id="b"><stop stop-color="#9772fc"/><stop offset="1" stop-color="#5030c9"/></linearGradient>
+<g id="tile"><path d="M54 119v17q0 8 12 14l144 73q20 10 40 0l144-73q12-6 12-14v-17Z" fill="currentColor"/><path d="M66 106 210 33q20-10 40 0l144 73q25 13 0 26l-144 73q-20 10-40 0L66 132q-25-13 0-26Z" stroke="white" stroke-opacity=".6" stroke-width="2"/></g>
+</defs>
+<path stroke="#a89aff" stroke-dasharray="5 7" d="M54 119v115m352-115v115M230 207v122"/>
+<use href="#tile" y="99" fill="url(#b)" color="#38258d"/>
+<use href="#tile" y="50" fill="#b4abff" color="#7161da"/>
+<use href="#tile" fill="url(#a)" color="#1aa99e"/>
+<g transform="matrix(1 .51 -1 .51 230 119)" stroke="#122344" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="m-38-31-32 31 32 31M38-31 70 0 38 31M12-44-12 44"/></g>
+<g fill="#ffbe60"><path d="M74 23q1 24 24 25-23 1-24 25-1-24-24-25 23-1 24-25M400 248q1 18 18 19-17 1-18 19-1-18-18-19 17-1 18-19"/><circle cx="374" cy="46" r="5"/></g>
+<path d="M17 202q1 15 15 16-14 1-15 16-1-15-15-16 14-1 15-16" fill="#64ffe0"/>
+</svg>
