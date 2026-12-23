@@ -1,5 +1,5 @@
 import { siteUrl } from "@/lib/site-url";
-import { existsSync } from "node:fs";
+import LiveDemo from "./demo/LiveDemo";
 import type { Lesson, Task } from "@/vazifalar/model";
 import { previewPath } from "@/features/course/catalog";
 import styles from "./task.module.css";
@@ -23,22 +23,7 @@ export default function TaskTarget({
       </a>
     );
   }
-  const image = previewPath(lesson, task);
-  const mobile = image.replace(".webp", "-mobile.webp");
   return (
-    <a
-      className={styles.preview}
-      href={siteUrl(image)}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Namuna rasmini to‘liq o‘lchamda ochish"
-    >
-      <picture>
-        {existsSync("public" + mobile) && (
-          <source media="(max-width: 700px)" srcSet={siteUrl(mobile)} />
-        )}
-        <img src={siteUrl(image)} alt={task.title + " uchun namuna"} />
-      </picture>
-    </a>
+    <LiveDemo title={task.title} url={siteUrl(previewPath(lesson, task))} />
   );
 }

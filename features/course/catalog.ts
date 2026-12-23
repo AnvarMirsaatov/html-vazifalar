@@ -18,7 +18,7 @@ export const lessonPath = (lesson: Lesson) => "/dars/" + lesson.id;
 export const taskPath = (lesson: Lesson, task: Task) =>
   lessonPath(lesson) + "/" + task.id;
 export const previewPath = (lesson: Lesson, task: Task) =>
-  `/previews/${lesson.id}/${task.id}.webp`;
+  `/previews/${lesson.id}/${task.id}.bin`;
 
 export function findLesson(id: string) {
   for (const section of sections) {

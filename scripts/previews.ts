@@ -1,141 +1,196 @@
-import { chromium, type Page } from "playwright-core";
-import { mkdir, readFile, rm } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
-import { dirname } from "node:path";
-import sharp from "sharp";
+import { chromium } from "playwright-core";
+import { mkdir, readFile, writeFile, copyFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import postcss from "postcss";
 import tailwind from "tailwindcss";
 import sources from "../vazifalar/sources.json";
+import {
+  tags,
+  attributes,
+  type DemoLayout,
+  type DemoNode,
+} from "../features/task/demo/format";
 
-// This script runs on the author's machine. No HTML is served by Next.
-async function render(page: Page, source: string, destination: string) {
-  const html = await readFile(source, "utf8");
-  const url = pathToFileURL(source).href;
-  await page.setViewportSize({ width: 1200, height: 320 });
-  await page.goto(url, { waitUntil: "domcontentloaded" });
+const originals = "vazifalar/manbalar";
+
+async function prepare(file: string) {
+  let html = await readFile(file, "utf8");
+  for (const [link, href] of html.matchAll(
+    /<link\b[^>]*href="([^"]+\.css)"[^>]*>/gi,
+  )) {
+    const css = join(dirname(file), href);
+    html = html.replace(
+      link,
+      existsSync(css) ? `<style>${await readFile(css, "utf8")}</style>` : "",
+    );
+  }
   if (html.includes("cdn.tailwindcss.com")) {
     const { css } = await postcss([
       tailwind({ content: [{ raw: html, extension: "html" }] }),
     ]).process("@tailwind base; @tailwind utilities;", { from: undefined });
-    await page.evaluate((css) => {
-      const style = document.createElement("style");
-      style.textContent = css;
-      document.head.append(style);
-    }, css);
+    html = html.replace("</head>", `<style>${css}</style></head>`);
   }
-  await page.evaluate(() => {
-    document.querySelectorAll("nav").forEach((nav) => {
-      if (nav.querySelector('a[href*=".html"]')) nav.remove();
-    });
-    document
-      .querySelectorAll('img[src="img.jpg"]')
-      .forEach((img) => img.setAttribute("src", "../img.jpg"));
-    for (const frame of document.querySelectorAll("iframe")) {
-      const map = frame.src.includes("map");
-      frame.removeAttribute("src");
-      frame.srcdoc = `<style>body{margin:0;height:100%;display:grid;place-items:center;font:600 16px Arial;background:${map ? "#e0efe7" : "#202536"};color:${map ? "#245846" : "white"}}</style>${map ? "⌖　Xarita" : "▶　Video"}`;
-    }
-    for (const video of document.querySelectorAll("video")) {
-      video.pause();
-      video.autoplay = false;
-    }
-  });
-  await page.waitForLoadState("load");
-  await page.evaluate(async () => {
-    await Promise.all(
-      [...document.images].map(async (img) => {
-        try {
-          await img.decode();
-        } catch {
-          const size = img.src.match(/\/(\d+)(?:\/(\d+))?\??\d*$/);
-          const w = Number(size?.[1]) || 300;
-          const h = Number(size?.[2]) || Math.round(w * 0.65);
-          img.src =
-            "data:image/svg+xml," +
-            encodeURIComponent(
-              `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#e3e8f2"/><text x="50%" y="52%" text-anchor="middle" font-family="Arial" fill="#515f76" font-size="16">Rasm</text></svg>`,
-            );
-          await img.decode();
-        }
-      }),
-    );
-    await document.fonts.ready;
-  });
-  await mkdir(dirname(destination), { recursive: true });
-  await saveImage(page, destination);
-  // On phones, use a narrower capture when the original layout permits it.
-  const mobile = destination.replace(".webp", "-mobile.webp");
-  await page.setViewportSize({ width: 420, height: 320 });
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  if (width <= 900) {
-    await page.setViewportSize({ width, height: 320 });
-    await saveImage(page, mobile);
-  } else {
-    await rm(mobile, { force: true });
-  }
+  return html;
 }
 
-async function saveImage(page: Page, destination: string) {
-  const png = await page.screenshot({ fullPage: true, animations: "disabled" });
-  await sharp(png)
-    .webp({ quality: 94, smartSubsample: true })
-    .toFile(destination);
+// Runs inside the offline compiler's Chromium tab. Resolve the cascade there,
+// retaining percentages and auto sizes so the preview can reflow on phones.
+function compile({
+  tags,
+  attributes,
+}: {
+  tags: string[];
+  attributes: string[];
+}): DemoLayout {
+  document.querySelectorAll("nav").forEach((nav) => {
+    if (nav.querySelector('a[href*=".html"]')) nav.remove();
+  });
+  document.querySelectorAll("script,link").forEach((el) => el.remove());
+  const properties = new Map<Element, Set<string>>();
+  const states = new Map<Element, Array<[string, string, string]>>();
+  for (const sheet of document.styleSheets) {
+    for (const rule of sheet.cssRules) {
+      if (!(rule instanceof CSSStyleRule)) continue;
+      for (const part of rule.selectorText.split(",")) {
+        const selector = part.trim();
+        if (selector.includes("::") || selector.startsWith(":")) continue;
+        const state =
+          selector.match(/:(hover|focus|active|checked)$/)?.[0] ?? "";
+        const targets = document.querySelectorAll(
+          state ? selector.slice(0, -state.length) : selector,
+        );
+        for (const el of targets) {
+          if (!properties.has(el)) properties.set(el, new Set());
+          for (const key of rule.style) {
+            if (key.startsWith("--")) continue;
+            if (state) {
+              if (!states.has(el)) states.set(el, []);
+              states
+                .get(el)!
+                .push([key, rule.style.getPropertyValue(key), state]);
+            } else properties.get(el)!.add(key);
+          }
+        }
+      }
+    }
+  }
+  const rules: DemoLayout["rules"] = [];
+  const indexes = new Map<string, number>();
+  const ids = new Map<string, string>();
+  const tree = {
+    remap(value: string) {
+      if (!ids.has(value)) ids.set(value, "k" + ids.size);
+      return ids.get(value)!;
+    },
+    walk(el: HTMLElement): DemoNode {
+      const tag = tags.indexOf(
+        el === document.body
+          ? "div"
+          : el.classList.contains("btn")
+            ? "button"
+            : el.localName,
+      );
+      if (tag === -1) throw new Error("Unsupported tag " + el.localName);
+      const attrs: Record<string, string> = {};
+      for (const key of attributes) {
+        let value = el.getAttribute(key);
+        if (value === null) continue;
+        if (key === "id" || key === "for" || key === "name")
+          value = this.remap(value);
+        if (key === "src") {
+          if (/^(\.\.\/)?img\.jpg$/.test(value)) value = "/media/img.jpg";
+          if (/^(\.\.\/movie|sample)\.mp4$/.test(value))
+            value = "/media/movie.mp4";
+          if (
+            /^p[1-4]\.jpg$/.test(value) ||
+            value.includes("via.placeholder.com")
+          )
+            value = "/media/placeholder.svg";
+          if (!value.startsWith("/media/") && !value.startsWith("https://"))
+            continue;
+        }
+        if (key === "href") {
+          if (value.startsWith("#") && value.length > 1)
+            value = "#" + this.remap(value.slice(1));
+          else if (!value.startsWith("https://")) value = "#";
+        }
+        attrs[key] = value;
+      }
+      // Only wrap wide layout groups, not the small flex alignment drills.
+      if (
+        el.matches(
+          ".navbar, .navbar > div:has(a), .header, .footer, .menu, .footer-menu, .ota_card, .hero-buttons, .pricing",
+        )
+      )
+        attrs["data-flow"] = "row";
+      if (el.matches(".hero:has(.hero-text), .blog:has(img)"))
+        attrs["data-flow"] = "stack";
+      if (
+        el.matches(".left, .right") &&
+        el.parentElement?.classList.contains("box")
+      )
+        attrs["data-flow"] = "tile";
+      if (el.matches(".btn"))
+        attrs["data-jump"] =
+          el === el.parentElement?.firstElementChild ? "contact" : "more";
+      const computed = el.computedStyleMap();
+      const active = states.get(el) ?? [];
+      const styles: number[] = [];
+      for (const prop of new Set([
+        ...(properties.get(el) ?? []),
+        ...el.style,
+      ])) {
+        const value = computed.get(prop)?.toString();
+        if (value) active.push([prop, value, ""]);
+      }
+      for (const entry of active) {
+        const token = JSON.stringify(entry);
+        if (!indexes.has(token)) {
+          indexes.set(token, rules.length);
+          rules.push(entry);
+        }
+        styles.push(indexes.get(token)!);
+      }
+      const children: DemoNode[] = [];
+      for (const child of el.childNodes) {
+        if (child instanceof HTMLElement && child.localName !== "style")
+          children.push(this.walk(child));
+        if (child.nodeType === Node.TEXT_NODE)
+          children.push(child.textContent!.replace(/\s+/g, " "));
+      }
+      return [tag, attrs, styles, children];
+    },
+  };
+  return { rules, body: tree.walk(document.body) };
 }
 
 async function main() {
   const jobs = Object.entries(sources).filter(
-    ([id]) => !process.argv[2] || id === process.argv[2],
+    ([key]) => !process.argv[2] || key === process.argv[2],
   );
-  if (!jobs.length) throw new Error("No matching local task");
+  if (!jobs.length) throw new Error("Unknown task");
+  await mkdir("public/media", { recursive: true });
+  for (const file of ["img.jpg", "movie.mp4"])
+    await copyFile(join(originals, file), join("public/media", file));
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const context = await browser.newContext({
-      viewport: { width: 1200, height: 320 },
+    const page = await browser.newPage({
       javaScriptEnabled: false,
+      viewport: { width: 1200, height: 800 },
     });
-    await context.route("**/*", async (route) => {
-      const req = route.request(),
-        url = new URL(req.url());
-      if (
-        url.protocol === "file:" &&
-        (req.resourceType() !== "document" || !req.frame().parentFrame())
-      )
-        return route.continue();
-      if (
-        req.resourceType() === "image" &&
-        url.protocol === "https:" &&
-        [
-          "picsum.photos",
-          "images.unsplash.com",
-          "upload.wikimedia.org",
-          "cdn-icons-png.flaticon.com",
-          "encrypted-tbn0.gstatic.com",
-        ].includes(url.hostname)
-      ) {
-        try {
-          const res = await route.fetch({ timeout: 5000 });
-          if (res.ok() && res.headers()["content-type"]?.startsWith("image/"))
-            return route.fulfill({ response: res });
-        } catch {
-          /* Offline images get a placeholder. */
-        }
-      }
-      return route.abort();
-    });
-    await Promise.all(
-      Array.from({ length: 3 }, async () => {
-        const page = await context.newPage();
-        for (let job; (job = jobs.shift());) {
-          const [key, source] = job;
-          await render(
-            page,
-            "vazifalar/manbalar/" + source,
-            "public/previews/" + key + ".webp",
-          );
-          console.log(key);
-        }
-      }),
-    );
+    await page.route("**/*", (route) => route.abort());
+    for (const [key, source] of jobs) {
+      await page.setContent(await prepare(join(originals, source)), {
+        waitUntil: "domcontentloaded",
+      });
+      const layout = await page.evaluate(compile, { tags, attributes });
+      const output = "public/previews/" + key + ".bin";
+      await mkdir(dirname(output), { recursive: true });
+      await writeFile(output, gzipSync(JSON.stringify(layout)));
+      console.log(key);
+    }
   } finally {
     await browser.close();
   }

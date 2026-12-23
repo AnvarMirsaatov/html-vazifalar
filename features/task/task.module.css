@@ -133,12 +133,12 @@
   border: 1px solid #dce0ed;
   border-radius: 16px;
   overflow: hidden;
-  cursor: zoom-in;
 }
-.preview img {
-  display: block;
-  width: 100%;
-  height: auto;
+.message {
+  padding: 24px;
+}
+.message button {
+  margin: 8px;
 }
 @media (max-width: 760px) {
   .task {

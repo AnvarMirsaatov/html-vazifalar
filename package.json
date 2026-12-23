@@ -15,6 +15,7 @@
     "deploy": "npm run build:pages && gh-pages -d out --nojekyll -m \"Publish KodLab\""
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "next": "^15.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

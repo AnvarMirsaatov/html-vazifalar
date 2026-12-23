@@ -33,6 +33,6 @@ yarn-error.log*
 .vscode
 .idea
 
-# Teacher-only originals and legacy copies. Publish WebP previews only.
+# Teacher-only originals and legacy copies. Only compiled previews are published.
 /vazifalar/manbalar/
 /vazifalar/arxiv/

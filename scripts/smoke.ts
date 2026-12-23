@@ -1,3 +1,4 @@
+import { checkControls } from "./controls";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -48,7 +49,13 @@ async function smoke() {
   try {
     for (const width of [375, 1280]) {
       const page = await browser.newPage({ viewport: { width, height: 820 } });
-      page.setDefaultTimeout(5000);
+      page.setDefaultTimeout(10000);
+      // Do not depend on external video, map or photo providers.
+      await page.route("**/*", (route) =>
+        new URL(route.request().url()).origin === new URL(base).origin
+          ? route.continue()
+          : route.abort(),
+      );
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(base + "/");
@@ -104,12 +111,23 @@ async function smoke() {
                 ),
               path,
             );
-            await page
-              .locator("main img")
-              .evaluate((img) => (img as HTMLImageElement).decode());
+            const demo = page.locator('main [data-demo="ready"]');
+            await demo.waitFor();
+            assert((await demo.boundingBox())!.height > 50, path);
+            assert.equal(
+              await demo.locator("input, form, img, style, script").count(),
+              0,
+            );
+            assert(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+              path,
+            );
           }
           await guide.locator("summary").click();
           assert(!(await example.isVisible()), path);
+          if (path === "/dars/4/2") await checkControls(page);
         }
       }
       assert.deepEqual(errors, []);

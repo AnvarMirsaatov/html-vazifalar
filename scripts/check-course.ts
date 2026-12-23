@@ -1,9 +1,33 @@
+import { gunzipSync } from "node:zlib";
+import {
+  tags,
+  attributes,
+  type DemoLayout,
+  type DemoNode,
+} from "../features/task/demo/format";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { sections } from "../vazifalar/course";
 import { lessons, previewPath, taskPath } from "../features/course/catalog";
 import redirects from "../legacy-routes.json";
 import sources from "../vazifalar/sources.json";
+
+function checkLayout(file: string) {
+  const decoded = gunzipSync(readFileSync(file)).toString();
+  assert(!/<(?:html|body|form|script|style)\b/i.test(decoded), file);
+  const { body, rules }: DemoLayout = JSON.parse(decoded);
+  function checkNode(node: DemoNode) {
+    if (typeof node === "string") return;
+    const [tag, attrs, styleIds, children] = node;
+    assert(tags[tag], file);
+    for (const attr in attrs) assert(attributes.includes(attr), file);
+    if (attrs.src?.startsWith("/media/"))
+      assert(existsSync("public" + attrs.src), attrs.src);
+    for (const id of styleIds) assert(rules[id], file);
+    children.forEach(checkNode);
+  }
+  checkNode(body);
+}
 
 const unique = (ids: string[]) => {
   assert.equal(
@@ -40,6 +64,7 @@ for (const lesson of lessons) {
         existsSync("public" + previewPath(lesson, task)),
         "Missing preview: " + key,
       );
+      checkLayout("public" + previewPath(lesson, task));
     }
   }
 }
