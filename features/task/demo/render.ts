@@ -1,47 +1,87 @@
+import { createElement, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { siteUrl } from "@/lib/site-url";
 import { tags, attributes, type DemoLayout, type DemoNode } from "./format";
 
-function createNode(node: DemoNode): Node {
-  if (typeof node === "string") return document.createTextNode(node);
-  const [tag, attrs, styles, children] = node;
-  const el = document.createElement(tags[tag]);
-  el.className = styles.map((index) => "k" + index).join(" ");
-  if (el instanceof HTMLImageElement) {
-    el.loading = "lazy";
-    el.addEventListener(
-      "error",
-      () => {
-        el.src = siteUrl("/media/placeholder.svg");
-      },
-      { once: true },
-    );
+const propNames: Record<string, string> = {
+  for: "htmlFor",
+  minlength: "minLength",
+  maxlength: "maxLength",
+  colspan: "colSpan",
+  rowspan: "rowSpan",
+  checked: "defaultChecked",
+};
+
+function createNode(node: DemoNode, key = 0, page = false): ReactNode {
+  if (typeof node === "string") return node;
+  const [index, attrs, styles, children] = node;
+  const tag = tags[index];
+  const props: Record<string, unknown> = {
+    key,
+    className: (page ? "page " : "") + styles.map((i) => "k" + i).join(" "),
+  };
+  if (tag === "img") {
+    props.loading = "lazy";
+    props.onError = ({
+      currentTarget,
+    }: {
+      currentTarget: HTMLImageElement;
+    }) => {
+      const fallback = siteUrl("/media/placeholder.svg");
+      if (currentTarget.getAttribute("src") !== fallback)
+        currentTarget.src = fallback;
+    };
   }
-  if (el instanceof HTMLIFrameElement) {
-    el.loading = "lazy";
-    el.allowFullscreen = true;
-    el.title = attrs.src?.includes("map") ? "Xarita" : "Video";
-    el.referrerPolicy = "strict-origin-when-cross-origin";
+  if (tag === "iframe")
+    Object.assign(props, {
+      loading: "lazy",
+      allowFullScreen: true,
+      referrerPolicy: "strict-origin-when-cross-origin",
+      title: attrs.src?.includes("map") ? "Xarita" : "Video",
+    });
+  if (tag === "video")
+    Object.assign(props, {
+      controls: true,
+      playsInline: true,
+      preload: "metadata",
+    });
+  for (const [name, value] of Object.entries(attrs)) {
+    if (!attributes.includes(name)) continue;
+    if (name === "src") {
+      if (value.startsWith("/media/")) props.src = siteUrl(value);
+      else if (value.startsWith("https://")) props.src = value;
+      continue;
+    }
+    if (name === "href" && !/^(https:\/\/|#)/.test(value)) continue;
+    const prop =
+      name === "value" && ["input", "textarea", "select"].includes(tag)
+        ? "defaultValue"
+        : (propNames[name] ?? name);
+    props[prop] =
+      [
+        "required",
+        "disabled",
+        "checked",
+        "multiple",
+        "controls",
+        "muted",
+        "loop",
+        "selected",
+      ].includes(name) || value;
   }
-  if (el instanceof HTMLVideoElement) {
-    el.controls = true;
-    el.playsInline = true;
-    el.preload = "metadata";
+  if (tag === "a" && attrs.href?.startsWith("https:")) {
+    Object.assign(props, { target: "_blank", rel: "noopener noreferrer" });
   }
-  for (const [key, value] of Object.entries(attrs)) {
-    if (!attributes.includes(key)) continue;
-    if (key === "src" && !/^(https:\/\/|\/media\/)/.test(value)) continue;
-    if (key === "href" && !/^(https:\/\/|#)/.test(value)) continue;
-    el.setAttribute(
-      key,
-      key === "src" && value.startsWith("/") ? siteUrl(value) : value,
-    );
-  }
-  if (el instanceof HTMLAnchorElement && attrs.href?.startsWith("https:")) {
-    el.target = "_blank";
-    el.rel = "noopener noreferrer";
-  }
-  for (const child of children) el.append(createNode(child));
-  return el;
+  if (tag === "textarea")
+    return createElement(tag, {
+      ...props,
+      defaultValue: props.defaultValue ?? children.join(""),
+    });
+  return createElement(
+    tag,
+    props,
+    ...children.map((child, i) => createNode(child, i)),
+  );
 }
 
 function enableControls(root: ShadowRoot) {
@@ -96,19 +136,23 @@ function enableControls(root: ShadowRoot) {
   const choices = [...root.querySelectorAll("button")].filter(
     (button) => !button.form && !button.dataset.jump,
   );
+  const labels = choices.map((button) => button.textContent);
   for (const button of choices) {
-    const label = button.textContent;
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => {
-      for (const other of choices) {
-        other.textContent = other === button ? "✓ Tanlandi" : label;
+      for (const [index, other] of choices.entries()) {
+        other.textContent = other === button ? "✓ Tanlandi" : labels[index];
         other.setAttribute("aria-pressed", String(other === button));
       }
     });
   }
 }
 
-export function renderDemo(layout: DemoLayout) {
+export function renderDemo(
+  layout: DemoLayout,
+  container: HTMLElement,
+  ready: () => void,
+) {
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "closed" });
   const sheet = new CSSStyleSheet();
@@ -151,9 +195,25 @@ export function renderDemo(layout: DemoLayout) {
     }
   `);
   root.adoptedStyleSheets = [sheet];
-  const page = createNode(layout.body) as HTMLElement;
-  page.classList.add("page");
-  root.append(page);
-  enableControls(root);
-  return host;
+  container.replaceChildren(host);
+  const reactRoot = createRoot(root);
+  reactRoot.render(
+    createElement(
+      "div",
+      {
+        style: { display: "contents" },
+        ref: (element: HTMLDivElement | null) => {
+          if (element) {
+            enableControls(root);
+            ready();
+          }
+        },
+      },
+      createNode(layout.body, 0, true),
+    ),
+  );
+  return () => {
+    host.remove();
+    queueMicrotask(() => reactRoot.unmount());
+  };
 }

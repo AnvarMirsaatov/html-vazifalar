@@ -22,21 +22,21 @@ export default function LiveDemo({
     const target = container.current!;
     const controller = new AbortController();
     setStatus("loading");
+    let dispose: (() => void) | undefined;
     async function load() {
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw new Error("Missing preview");
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (controller.signal.aborted) return;
       const layout: DemoLayout = JSON.parse(strFromU8(gunzipSync(bytes)));
-      target.replaceChildren(renderDemo(layout));
-      setStatus("ready");
+      dispose = renderDemo(layout, target, () => setStatus("ready"));
     }
     load().catch(() => {
       if (!controller.signal.aborted) setStatus("error");
     });
     return () => {
       controller.abort();
-      target.replaceChildren();
+      dispose?.();
     };
   }, [url, attempt]);
 

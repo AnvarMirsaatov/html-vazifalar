@@ -1,7 +1,13 @@
 import { siteUrl } from "@/lib/site-url";
 import type { CourseSection } from "@/vazifalar/model";
 import { sections } from "@/vazifalar/course";
-import { lessonPath, lessonLabel, taskCount } from "./catalog";
+import {
+  lessonPath,
+  lessonLabel,
+  levels,
+  taskPath,
+  taskCount,
+} from "./catalog";
 export default function Home() {
   return (
     <main className="wrap">
@@ -59,16 +65,47 @@ function LessonGroup({
       </h3>
       <div className="cards">
         {section.lessons.map((lesson) => (
-          <a key={lesson.id} href={siteUrl(lessonPath(lesson))}>
-            <b>{lesson.icon}</b>
-            <div>
-              <small>
-                {lessonLabel(lesson)} · {lesson.tasks.length} ta vazifa
-              </small>
-              <strong>{lesson.title}</strong>
-            </div>
-            <em>↗</em>
-          </a>
+          <article key={lesson.id}>
+            <a href={siteUrl(lessonPath(lesson))}>
+              <b>{lesson.icon}</b>
+              <div>
+                <small>
+                  {lessonLabel(lesson)} · {lesson.tasks.length} ta vazifa
+                </small>
+                <strong>{lesson.title}</strong>
+              </div>
+              <em>↗</em>
+            </a>
+            <details>
+              <summary
+                aria-label={
+                  lessonLabel(lesson) +
+                  " · " +
+                  lesson.title +
+                  " — Vazifalarni tanlash"
+                }
+              >
+                Vazifalarni tanlash
+              </summary>
+              {levels.map(({ id, name }) => {
+                const tasks = lesson.tasks.filter((task) => task.level === id);
+                return (
+                  tasks.length > 0 && (
+                    <div key={id}>
+                      <strong>
+                        {id}-daraja · {name}
+                      </strong>
+                      {tasks.map((task) => (
+                        <a key={task.id} href={siteUrl(taskPath(lesson, task))}>
+                          {task.title} →
+                        </a>
+                      ))}
+                    </div>
+                  )
+                );
+              })}
+            </details>
+          </article>
         ))}
       </div>
     </section>

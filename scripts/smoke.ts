@@ -47,7 +47,7 @@ async function smoke() {
   await verifyRoutes();
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    for (const width of [375, 1280]) {
+    for (const width of [320, 375, 768, 1280]) {
       const page = await browser.newPage({ viewport: { width, height: 820 } });
       page.setDefaultTimeout(10000);
       // Do not depend on external video, map or photo providers.
@@ -59,6 +59,30 @@ async function smoke() {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(base + "/");
+      const cards = page.locator("#vazifalar article");
+      assert.equal(await cards.count(), lessons.length);
+      assert.equal(await cards.locator("details a").count(), taskCount);
+      const expected = lessons
+        .flatMap((lesson) => [
+          routeURL(lessonPath(lesson)),
+          ...lesson.tasks.map((task) => routeURL(taskPath(lesson, task))),
+        ])
+        .sort();
+      for (const selector of ["#vazifalar article a", "dialog details a"]) {
+        const hrefs = await page
+          .locator(selector)
+          .evaluateAll((links) =>
+            links.map((link) => (link as HTMLAnchorElement).href),
+          );
+        assert.deepEqual(hrefs.sort(), expected);
+      }
+      const fourth = cards.filter({
+        has: page.locator('a[href$="/dars/4"], a[href$="/dars/4/"]'),
+      });
+      await fourth.locator("summary").click();
+      await fourth.locator("details a").first().click();
+      assert(new URL(page.url()).pathname.includes("/dars/4/"));
+      await page.goto(base + "/");
       await page.click("nav button");
       assert.equal(
         await page.locator("dialog details a").count(),
@@ -67,6 +91,16 @@ async function smoke() {
       await page.keyboard.press("Escape");
       for (const lesson of lessons) {
         await page.goto(routeURL(lessonPath(lesson)));
+        assert.equal(
+          await page.locator(".intro code").textContent(),
+          lesson.code,
+        );
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          lesson.id,
+        );
         assert.equal(
           await page.locator(".level a").count(),
           lesson.tasks.length,

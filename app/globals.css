@@ -240,11 +240,11 @@ h2 {
   font: bold 23px monospace;
   flex: none;
 }
-.cards a:nth-child(3n + 2) b {
+.cards article:nth-child(3n + 2) b {
   background: #d7faf2;
   color: #087965;
 }
-.cards a:nth-child(3n) b {
+.cards article:nth-child(3n) b {
   background: #ffecd9;
   color: #bf560a;
 }
@@ -364,4 +364,44 @@ pre {
   h2 {
     font-size: 28px;
   }
+}
+
+.cards {
+  align-items: start;
+}
+.cards article {
+  background: white;
+  border: 1px solid #e3e5ef;
+  border-radius: 18px;
+}
+.cards article > a {
+  border-color: transparent;
+}
+.cards details {
+  margin: 0 19px;
+  border-top: 1px solid #ececf5;
+}
+.cards summary {
+  cursor: pointer;
+  padding: 13px 0;
+  color: #5835c5;
+  font-weight: 600;
+  font-size: 14px;
+}
+.cards details strong {
+  font-size: 14px;
+  color: #545d79;
+}
+.cards details a {
+  padding: 10px 0;
+  border: none;
+  font-size: 15px;
+}
+.cards details a:hover {
+  color: #5835c5;
+  transform: none;
+  box-shadow: none;
+}
+.cards details div {
+  margin-bottom: 10px;
 }
